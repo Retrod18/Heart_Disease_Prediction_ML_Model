@@ -162,16 +162,6 @@ df = load_dataframe()
 st.sidebar.header('Patient Features')
 st.sidebar.image('https://upload.wikimedia.org/wikipedia/ps/1/13/HeartBeat.gif', caption='Heartbeat Monitor', use_container_width=True)
 
-with st.sidebar.expander("Patient Overview (Dummy Data)"):
-    st.write("Total Patients: **1,250**")
-    st.write("Avg. Age: **54.5 years**")
-    st.write("Gender Ratio (M/F): **65% / 35%**")
-
-with st.sidebar.expander("Risk Factors (Dummy Data)"):
-    st.write("Avg. Cholesterol: **245 mg/dL**")
-    st.write("Avg. Blood Pressure: **128 mmHg**")
-    st.write("Patients with Angina: **30%**")
-
 st.sidebar.markdown("---")
 
 # --- User Inputs ---
@@ -180,24 +170,24 @@ if df is not None:
     features_config = {
         'age': {'type': 'slider', 'min': 29, 'max': 77, 'default': 50, 'step': 1, 'label': 'Age'},
         'sex': {'type': 'radio', 'options': {0: 'Female', 1: 'Male'}, 'default': 1, 'label': 'Sex'},
-        'cp': {'type': 'selectbox', 'options': {0: 'Typical Angina', 1: 'Atypical Angina', 2: 'Non-Anginal Pain', 3: 'Asymptomatic'}, 'default': 0, 'label': 'Chest Pain Type'},
+        'cp': {'type': 'selectbox', 'options': {0: 'Asymptomatic', 1: 'Atypical Angina', 2: 'Non-Anginal Pain', 3: 'Typical Angina'}, 'default': 0, 'label': 'Chest Pain Type'},
         'trestbps': {'type': 'slider', 'min': 94, 'max': 200, 'default': 120, 'step': 1, 'label': 'Resting Blood Pressure (trestbps)'},
         'chol': {'type': 'slider', 'min': 126, 'max': 564, 'default': 240, 'step': 1, 'label': 'Cholesterol (chol)'},
         'fbs': {'type': 'radio', 'options': {0: 'False (<120 mg/dl)', 1: 'True (>120 mg/dl)'}, 'default': 0, 'label': 'Fasting Blood Sugar > 120 mg/dl'},
-        'restecg': {'type': 'selectbox', 'options': {0: 'Normal', 1: 'ST-T wave abnormality', 2: 'Left ventricular hypertrophy'}, 'default': 0, 'label': 'Resting ECG Results'},
+        'restecg': {'type': 'selectbox', 'options': {0: 'Left ventricular hypertrophy', 1: 'Normal', 2: 'ST-T wave abnormality'}, 'default': 1, 'label': 'Resting ECG Results'},
         'thalach': {'type': 'slider', 'min': 71, 'max': 202, 'default': 150, 'step': 1, 'label': 'Max Heart Rate Achieved (thalach)'},
         'exang': {'type': 'radio', 'options': {0: 'No', 1: 'Yes'}, 'default': 0, 'label': 'Exercise Induced Angina'},
         'oldpeak': {'type': 'slider', 'min': 0.0, 'max': 6.2, 'default': 1.0, 'step': 0.1, 'label': 'ST Depression (oldpeak)'},
-        'slope': {'type': 'selectbox', 'options': {0: 'Upsloping', 1: 'Flat', 2: 'Downsloping'}, 'default': 0, 'label': 'Slope of Peak ST Segment'},
-        'ca': {'type': 'slider', 'min': 0, 'max': 4, 'default': 0, 'step': 1, 'label': 'Number of Major Vessels (0-3)'},
-        'thal': {'type': 'selectbox', 'options': {0: 'Normal', 1: 'Fixed Defect', 2: 'Reversible Defect'}, 'default': 0, 'label': 'Thalassemia'},
+        'slope': {'type': 'selectbox', 'options': {0: 'Downsloping', 1: 'Flat', 2: 'Upsloping'}, 'default': 1, 'label': 'Slope of Peak ST Segment'},
+        'ca': {'type': 'slider', 'min': 0, 'max': 3, 'default': 0, 'step': 1, 'label': 'Number of Major Vessels (0-3)'},
+        'thal': {'type': 'selectbox', 'options': {1: 'Fixed Defect', 2: 'Normal', 3: 'Reversible Defect'}, 'default': 2, 'label': 'Thalassemia'},
     }
 
     for feature, config in features_config.items():
         label = config.get('label', feature.replace("_", " ").title())
         if config['type'] == 'slider':
             min_val = float(df[feature].min())
-            max_val = float(df[feature].max())
+            max_val = min(float(df[feature].max()), float(config['max']))
             input_values[feature] = st.sidebar.slider(
                 f'**{label}**', min_val, max_val, float(config['default']), float(config['step'])
             )
@@ -239,12 +229,14 @@ if model is not None and df is not None:
     if st.button('Predict Heart Disease Likelihood'):
         with st.spinner('Analyzing data...'):
             time.sleep(1.5)
-            prediction = model.predict(final_input_array)[0]
+            # In this dataset target 1 means healthy and 0 means disease.
+            disease = model.predict_proba(final_input_array)[0][list(model.classes_).index(0)]
 
-        if prediction == 0:
-            st.success('✅ Prediction: Low Likelihood of Heart Disease. Keep up the good work!')
+        if disease < 0.5:
+            st.success(f'✅ The model estimates a low likelihood of heart disease ({disease:.0%}).')
         else:
-            st.warning('⚠️ Prediction: High Likelihood of Heart Disease. Consider consulting a healthcare professional.')
+            st.warning(f'⚠️ The model estimates a high likelihood of heart disease ({disease:.0%}).')
+        st.caption('A learning project, not medical advice. If you are worried about your heart, talk to a doctor.')
 
 # --- Footer ---
 st.markdown("---")
